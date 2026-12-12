@@ -18,6 +18,7 @@ import {
   Gauge,
 } from "lucide-react";
 import { RentalOrder } from "@/lib/db/schema";
+import { SidePanel, useSidePanelClose } from "@/components/ui/side-panel";
 
 interface RentalOrderDetailsModalProps {
   order: RentalOrder | null;
@@ -88,6 +89,43 @@ export function RentalOrderDetailsModal({
 
   if (!isOpen || !order) return null;
 
+  return (
+    <SidePanel
+      isOpen={isOpen}
+      onClose={onClose}
+      disableClose={isCompleting}
+      ariaLabelledBy="rental-details-title"
+      className="sm:max-w-2xl"
+    >
+      <RentalOrderDetailsContent
+        order={order}
+        isCompleting={isCompleting}
+        setIsCompleting={setIsCompleting}
+        onClose={onClose}
+        onMarkCompleted={onMarkCompleted}
+        onDeleteClick={onDeleteClick}
+        onEditClick={onEditClick}
+      />
+    </SidePanel>
+  );
+}
+
+function RentalOrderDetailsContent({
+  order,
+  isCompleting,
+  setIsCompleting,
+  onClose,
+  onMarkCompleted,
+  onDeleteClick,
+  onEditClick,
+}: Omit<RentalOrderDetailsModalProps, "isOpen" | "order"> & {
+  order: RentalOrder;
+  isCompleting: boolean;
+  setIsCompleting: React.Dispatch<React.SetStateAction<boolean>>;
+}) {
+  const requestClose = useSidePanelClose();
+  const handleClose = requestClose ?? onClose;
+
   const isActive = order.status?.toLowerCase() === "active";
   const isCompleted = order.status?.toLowerCase() === "completed";
 
@@ -96,7 +134,7 @@ export function RentalOrderDetailsModal({
     setIsCompleting(true);
     try {
       await onMarkCompleted(order.id);
-      onClose();
+      handleClose();
     } finally {
       setIsCompleting(false);
     }
@@ -107,88 +145,57 @@ export function RentalOrderDetailsModal({
   };
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 overflow-y-auto bg-slate-900/60 backdrop-blur-xs animate-in fade-in duration-200 print:p-0 print:bg-white"
-      onClick={(e) => {
-        if (e.target === e.currentTarget && !isCompleting) onClose();
-      }}
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="rental-details-title"
-    >
-      <div className="relative w-full max-w-2xl bg-white rounded-2xl shadow-2xl border border-slate-100 overflow-hidden my-auto p-6 sm:p-8 max-h-[92vh] flex flex-col print:max-h-none print:shadow-none print:border-none">
-        {/* Header Bar */}
-        <div className="flex items-center justify-between pb-5 border-b border-slate-100 shrink-0 print:hidden">
-          <div className="flex items-center gap-3">
-            <span className="font-mono text-sm font-bold text-[#083a60] bg-blue-50/70 border border-blue-100 px-2.5 py-1 rounded-lg">
-              {order.orderNumber}
-            </span>
-            <span
-              className={`px-2.5 py-0.5 rounded-full text-xs font-semibold border ${
-                isCompleted
-                  ? "bg-emerald-50 text-emerald-700 border-emerald-200/70"
-                  : "bg-sky-50 text-sky-700 border-sky-200/70"
-              }`}
-            >
-              {isCompleted ? "Completed" : "Active"}
-            </span>
-          </div>
-
-          <div className="flex items-center gap-2">
-            <button
-              onClick={handlePrint}
-              type="button"
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition-colors cursor-pointer"
-              title="Print Order Details"
-            >
-              <Printer className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">Print</span>
-            </button>
-            {onEditClick && (
-              <button
-                onClick={() => {
-                  onClose();
-                  onEditClick(order);
-                }}
-                type="button"
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition-colors cursor-pointer"
-                title="Edit Order"
-              >
-                <Pencil className="w-3.5 h-3.5 text-slate-500" />
-                <span className="hidden sm:inline">Edit</span>
-              </button>
-            )}
-            <button
-              onClick={onClose}
-              type="button"
-              className="p-1.5 text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded-lg transition-colors cursor-pointer"
-              title="Close modal"
-              aria-label="Close"
-            >
-              <X className="w-5 h-5" />
-            </button>
-          </div>
+    <div className="flex flex-col h-full bg-white print:h-auto">
+      {/* Header Bar */}
+      <div className="flex items-center justify-between px-6 sm:px-7 pt-5 pb-4 border-b border-slate-100 shrink-0 print:hidden">
+        <div className="flex items-center gap-3">
+          <span className="font-mono text-sm font-bold text-[#083a60] bg-blue-50/70 border border-blue-100 px-2.5 py-1 rounded-lg">
+            {order.orderNumber}
+          </span>
+          <span
+            className={`px-2.5 py-0.5 rounded-full text-xs font-semibold border ${
+              isCompleted
+                ? "bg-emerald-50 text-emerald-700 border-emerald-200/70"
+                : "bg-sky-50 text-sky-700 border-sky-200/70"
+            }`}
+          >
+            {isCompleted ? "Completed" : "Active"}
+          </span>
         </div>
 
-        {/* Content Body */}
-        <div className="overflow-y-auto py-5 space-y-6">
-          {/* Order Title */}
-          <div>
-            <h2
-              id="rental-details-title"
-              className="text-xl font-bold text-slate-900 tracking-tight"
-            >
-              Rental Agreement Details
-            </h2>
-            <p className="text-xs font-medium text-slate-500 mt-1">
-              Created on {order.createdAt ? new Date(order.createdAt).toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" }) : "—"}
-            </p>
-          </div>
+        <div className="flex items-center gap-2">
+          <button
+            onClick={handleClose}
+            type="button"
+            disabled={isCompleting}
+            className="p-1.5 text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded-lg transition-colors cursor-pointer disabled:opacity-50"
+            title="Close panel"
+            aria-label="Close"
+          >
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+      </div>
+
+      {/* Content Body */}
+      <div className="flex-1 overflow-y-auto px-6 sm:px-7 py-5 space-y-6 print:overflow-visible print:px-0">
+        {/* Order Title */}
+        <div>
+          <h1
+            id="rental-details-title"
+            className="text-xl font-bold text-slate-900 tracking-tight"
+          >
+            Rental Agreement Details
+          </h1>
+          <p className="text-xs font-medium text-slate-500 mt-1">
+            Created on {order.createdAt ? new Date(order.createdAt).toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" }) : "—"}
+          </p>
+        </div>
 
           {/* Primary Info Cards */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 gap-4">
             {/* Customer Box */}
-            <div className="bg-slate-50/70 border border-slate-200/80 rounded-xl p-4">
+            <div className="bg-slate-50/70 border border-slate-300 rounded-xl p-4">
               <div className="flex items-center gap-2 text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">
                 <Building2 className="w-3.5 h-3.5 text-slate-400" />
                 <span>Customer</span>
@@ -212,7 +219,7 @@ export function RentalOrderDetailsModal({
             </div>
 
             {/* Generator Box */}
-            <div className="bg-slate-50/70 border border-slate-200/80 rounded-xl p-4">
+            <div className="bg-slate-50/70 border border-slate-300 rounded-xl p-4">
               <div className="flex items-center gap-2 text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">
                 <Zap className="w-3.5 h-3.5 text-amber-500" />
                 <span>Generator</span>
@@ -235,7 +242,7 @@ export function RentalOrderDetailsModal({
           </div>
 
           {/* Rental Details Grid */}
-          <div className="border border-slate-200/80 rounded-xl p-4 bg-white space-y-4">
+          <div className="border border-slate-300 rounded-xl p-4 bg-white space-y-4">
             <h3 className="text-xs font-bold text-slate-600 uppercase tracking-wider">
               Terms & Schedule
             </h3>
@@ -305,7 +312,7 @@ export function RentalOrderDetailsModal({
 
             {/* Meter Reading / Hours */}
             {(order.startHours !== null && order.startHours !== undefined || order.closeHours !== null && order.closeHours !== undefined) && (
-              <div className="pt-2 border-t border-slate-100 flex items-center justify-between flex-wrap gap-3 text-xs bg-slate-50/70 px-3 py-2.5 rounded-lg border border-slate-200/70">
+              <div className="flex items-center justify-between flex-wrap gap-3 text-xs bg-slate-50/70 px-3 py-2.5 rounded-lg border border-slate-300">
                 <div className="flex items-center gap-1.5 text-slate-600 font-semibold">
                   <Gauge className="w-3.5 h-3.5 text-slate-500" />
                   <span>Meter Reading:</span>
@@ -361,7 +368,7 @@ export function RentalOrderDetailsModal({
           </div>
 
           {/* Financial Breakdown */}
-          <div className="border border-slate-200/80 rounded-xl p-4 bg-slate-50/50">
+          <div className="border border-slate-300 rounded-xl p-4 bg-slate-50/50">
             <h3 className="text-xs font-bold text-slate-600 uppercase tracking-wider mb-3">
               Financial Breakdown
             </h3>
@@ -408,11 +415,11 @@ export function RentalOrderDetailsModal({
 
           {/* Notes */}
           {order.notes && (
-            <div className="border border-slate-200/80 rounded-xl p-4 bg-white">
+            <div className="border border-slate-300 rounded-xl p-4 bg-white">
               <h4 className="text-xs font-bold uppercase tracking-wider text-slate-500 mb-2">
                 Note
               </h4>
-              <div className="p-3 rounded-lg border border-slate-100 bg-slate-50 text-sm text-slate-700 whitespace-pre-wrap">
+              <div className="p-3 rounded-lg border border-slate-300 bg-slate-50 text-sm text-slate-700 whitespace-pre-wrap">
                 {order.notes}
               </div>
             </div>
@@ -420,7 +427,7 @@ export function RentalOrderDetailsModal({
         </div>
 
         {/* Footer Actions */}
-        <div className="pt-4 border-t border-slate-100 flex items-center justify-between gap-3 shrink-0 print:hidden">
+        <div className="px-6 sm:px-7 py-4 bg-slate-50/70 border-t border-slate-100 flex items-center justify-between gap-3 shrink-0 print:hidden">
           <button
             type="button"
             onClick={() => {
@@ -434,6 +441,28 @@ export function RentalOrderDetailsModal({
           </button>
 
           <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={handlePrint}
+              title="Print Order Details"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-200 text-slate-700 hover:bg-slate-50 text-xs font-semibold transition-colors cursor-pointer"
+            >
+              <Printer className="w-3.5 h-3.5 text-slate-500" />
+              <span>Print</span>
+            </button>
+            {onEditClick && (
+              <button
+                type="button"
+                onClick={() => {
+                  onClose();
+                  onEditClick(order);
+                }}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-200 text-slate-700 hover:bg-slate-50 text-xs font-semibold transition-colors cursor-pointer"
+              >
+                <Pencil className="w-3.5 h-3.5 text-slate-500" />
+                <span>Edit Order</span>
+              </button>
+            )}
             {isActive && (
               <button
                 type="button"
@@ -454,29 +483,8 @@ export function RentalOrderDetailsModal({
                 )}
               </button>
             )}
-            {onEditClick && (
-              <button
-                type="button"
-                onClick={() => {
-                  onClose();
-                  onEditClick(order);
-                }}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-200 text-slate-700 hover:bg-slate-50 text-xs font-semibold transition-colors cursor-pointer"
-              >
-                <Pencil className="w-3.5 h-3.5 text-slate-500" />
-                <span>Edit Order</span>
-              </button>
-            )}
-            <button
-              type="button"
-              onClick={onClose}
-              className="px-4 py-2 rounded-xl border border-slate-200 text-slate-700 hover:bg-slate-50 text-xs font-semibold transition-colors cursor-pointer"
-            >
-              Close
-            </button>
           </div>
         </div>
       </div>
-    </div>
   );
 }
